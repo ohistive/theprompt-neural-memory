@@ -56,6 +56,31 @@ def entity_dictionary(con):
     return entities
 
 
+def candidate_key(c):
+    """Chave estável do candidato, mesma do review_decisions."""
+    src, dst = c['src'], c['dst']
+    if c['rel'] == 'mentionedWith':  # simétrica: ordem canônica
+        src, dst = sorted((src, dst))
+    return f"extrator:{c['tipo']}:{src}:{c['rel']}:{dst}"
+
+
+def filter_rejected(candidates, con):
+    """Memória de rejeição: candidato rejeitado não volta para a fila.
+
+    Consulta review_decisions (schema unificado) quando a tabela existe;
+    sem ela, devolve a fila intacta. Retorna (mantidos, suprimidos)."""
+    has = con.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' "
+        "AND name='review_decisions'").fetchone()
+    if not has:
+        return candidates, 0
+    rejected = {r[0] for r in con.execute(
+        "SELECT candidate_key FROM review_decisions "
+        "WHERE decision IN ('rejeitado','aprovado')")}
+    kept = [c for c in candidates if candidate_key(c) not in rejected]
+    return kept, len(candidates) - len(kept)
+
+
 def main():
     con = sqlite3.connect(LAB / "memoria_derivada.db")
     entities = entity_dictionary(con)
@@ -113,7 +138,12 @@ def main():
                     add("entidade_nova", pattern.split("|")[0], "proposedClass", klass,
                         0.60, source, line_no, line)
 
-    queue = sorted(candidates.values(),
+    mantidos, suprimidos = filter_rejected(list(candidates.values()), con)
+    if suprimidos:
+        print(f"Suprimidos por rejeição anterior: {suprimidos}")
+    for c in mantidos:
+        c["candidate_key"] = candidate_key(c)
+    queue = sorted(mantidos,
                    key=lambda c: (-c["confianca_extracao"], -c["ocorrencias"]))
     (LAB / "candidatos.json").write_text(
         json.dumps(queue, ensure_ascii=False, indent=2), encoding="utf-8")
