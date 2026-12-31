@@ -17,12 +17,6 @@ damping e poda top-K; migração dos módulos antigos para ele é o passo seguin
   único (0,8); escrita encerra contradição em relação funcional.
 
 ## 2. Ativação que escala e resiste a hubs
-- Personalized PageRank ponderado entregue nesta branch
-  (`muse/pagerank-ativacao`, `src/pagerank.py`): distribuição
-  estacionária com reinício nas sementes como motor complementar ao
-  `activate()`, só fatos afirmáveis, peso efetivo do `learning_state`
-  (ver `docs/pagerank-ativacao.md`). Falta benchmark PPR × `activate()`
-  e recorte do grafo para escala; o restante do item segue aberto.
 - Busca em lote com índices (fim do N+1), hub damping `1/log(1+grau)`,
   poda de fronteira top-K por salto.
 - Inferência transitiva com limite de profundidade, visitados, validade e
@@ -36,10 +30,6 @@ damping e poda top-K; migração dos módulos antigos para ele é o passo seguin
   promoção real de candidato aprovado para nó `Rule` conectado.
 
 ## 4. Extrator preciso e anti-fadiga
-- Grounding por span exato — entregue nesta branch (`muse/grounding-extrator`):
-  candidato com arquivo/linha/offsets/hash do trecho, fila principal só com
-  span verificável contra a fonte, PII redigida (ver
-  `docs/grounding-extrator.md`). O restante do item segue aberto.
 - Aho-Corasick ou índice invertido no lugar de regex por alias.
 - Fim do produto cartesiano: data/preço/status ligados à entidade próxima.
 - Redação completa de PII; procedências acumuladas; rejeitados suprimidos.
@@ -57,3 +47,12 @@ damping e poda top-K; migração dos módulos antigos para ele é o passo seguin
   Desenho inspirado em ReConcile/CVP (MIT), sem código copiado; limites e
   fórmula em `docs/juiz-tabela.md`. Próximo passo possível: score semântico
   só com prova de que o lexical não basta — nunca como fato automático.
+
+## 7. Ponte tabela→neurônio — nesta branch, aguardando merge humano
+- `src/ponte.py`: convergência e síntese aprovada do juiz viram hipótese
+  candidata (<0,8, procedência tabela/rodada/mentes/células) ligada a
+  nó-âncora; termo não vira nó antes da aprovação. Aprovação humana
+  cria/fortalece sinapse `convergiuSobre` via `learning_state` sem tocar
+  peso-base; rejeição entra na memória de rejeição e não ressuscita nem
+  pela via juiz; mesma evidência não conta duas vezes. Revisão cruzada do
+  Gemini em `docs/revisao-gemini-ponte.md`.
