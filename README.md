@@ -23,6 +23,7 @@ temporal e procedência**.
 
 ## Estrutura
 
+- `src/schema.py` — schema unificado: FK, WAL, índices, bitemporal, evidências, decisões de revisão e ativação com hub damping.
 - `src/prototipo.py` — prova v0 com dados sintéticos (ativação, tempo, inferência).
 - `src/aprendizado.py` — reforço, decaimento e consolidação sobre episódios.
 - `src/extrator_revisavel.py` — candidatos a fato a partir de Markdown, com fila.
