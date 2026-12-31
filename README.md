@@ -27,6 +27,11 @@ temporal e procedência**.
 - **Chat em tabela** — colunas são mentes, linhas são rodadas: todos respondem ao mesmo tempo em paralelo, escapando da fila do chat linear; convergência entre mentes vira hipótese candidata (ver `docs/chat-tabela.md`).
 - **Extração revisável** — extrator propõe candidatos com confiança e
   procedência; nada entra no grafo sem decisão registrada.
+- **Grounding por span exato** — cada candidato carrega arquivo, linha,
+  offsets e hash do trecho que o sustenta (desenho inspirado no LangExtract
+  do Google, Apache-2.0, reimplementado em stdlib); a fila principal só
+  recebe candidato cujo span verifica contra a fonte, com PII redigida
+  (ver `docs/grounding-extrator.md`).
 
 ## Estrutura
 
@@ -40,7 +45,7 @@ temporal e procedência**.
 - `src/modelo.py` — modelo plugável: contrato `ModelAdapter`, fallback determinístico `TemplateModel` e `FakeModel` de teste; contexto mínimo afirmável com tetos, saída do modelo como dado candidato com procedência. Sem rede nem chave nesta v0.
 - `src/tabela.py` — chat em tabela: rodada paralela de mentes via `ModelAdapter`, célula candidata com procedência, convergência como hipótese aguardando aprovação, falha/timeout isolados por célula.
 - `src/aprendizado.py` — reforço, decaimento e consolidação sobre episódios.
-- `src/extrator_revisavel.py` — candidatos a fato a partir de Markdown, com fila.
+- `src/extrator_revisavel.py` — candidatos a fato a partir de Markdown, com fila e grounding por span verificável.
 - `src/gerar_cerebro.py` — visualização interativa do grafo (HTML/Canvas).
 - `tests/` — testes controlado e sujo (ver ressalvas no ROADMAP: benchmark
   atual tem vazamento de gabarito conhecido, correção é item do roadmap).
