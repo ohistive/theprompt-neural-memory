@@ -4,7 +4,10 @@ Origem: revisão externa do Gemini (via Antigravity) em 30/12/2026,
 registrada em `docs/revisao-gemini-2026-12-30.md`. Bugs críticos daquela
 revisão já foram corrigidos; abaixo fica o que falta, em ordem de valor.
 
-## 1. Schema unificado e camada de domínio
+## 1. Schema unificado e camada de domínio — entregue em `src/schema.py`
+(FK/WAL/índices, `edge_id`, `recorded_at`, `superseded_by`, `evidence`,
+`review_decisions`, contradição encerrada na escrita, ativação com hub
+damping e poda top-K; migração dos módulos antigos para ele é o passo seguinte)
 - Um schema SQLite só: `foreign_keys=ON`, `journal_mode=WAL`, índices
   `(src, valid_to)`, `(dst, valid_to)`, `(rel, valid_to)`.
 - `edge_id` estável, `recorded_at`, `superseded_by` (bitemporal de verdade).
