@@ -106,8 +106,19 @@ def connect(path=":memory:"):
 
 
 def _check_date(value):
-    # Contrato: datas de validade são YYYY-MM-DD, comparáveis como texto.
-    datetime.strptime(value, "%Y-%m-%d")
+    # Contrato: datas de validade são YYYY-MM-DD estrito, comparáveis
+    # como texto. strptime sozinho aceita "2026-2-5", e a comparação
+    # lexicográfica no SQL vazaria fato futuro ('2026-10-01' <=
+    # '2026-2-5'); por isso exige string e round-trip idêntico.
+    if not isinstance(value, str):
+        raise ValueError(f"data deve ser string YYYY-MM-DD: {value!r}")
+    try:
+        parsed = datetime.strptime(value, "%Y-%m-%d")
+    except ValueError:
+        raise ValueError(f"data fora do formato YYYY-MM-DD: "
+                         f"{value!r}") from None
+    if parsed.strftime("%Y-%m-%d") != value:
+        raise ValueError(f"data fora do formato YYYY-MM-DD: {value!r}")
     return value
 
 
