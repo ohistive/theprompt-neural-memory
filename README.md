@@ -10,6 +10,10 @@ temporal e procedência**.
 
 - **Ativação por associação** — lembrar espalhando ativação pelas sinapses mais
   fortes, não só por palavra-chave.
+- **Personalized PageRank** — segundo motor de ativação: passeio aleatório com
+  reinício nas sementes até a distribuição estacionária, só sobre fatos
+  afirmáveis (ideia inspirada no HippoRAG, MIT; reimplementação stdlib
+  própria, ver `docs/pagerank-ativacao.md`).
 - **Tempo bitemporal** — fato contraditório encerra o antigo (`valid_to`) em vez
   de apagá-lo; dá para perguntar o que era verdade numa data.
 - **Defesas são o produto** — confiança mínima para afirmar, resolução de
@@ -27,6 +31,7 @@ temporal e procedência**.
 ## Estrutura
 
 - `src/schema.py` — schema unificado: FK, WAL, índices, bitemporal, evidências, decisões de revisão e ativação com hub damping.
+- `src/pagerank.py` — Personalized PageRank ponderado complementar ao `activate()`: sementes múltiplas normalizadas, peso efetivo do `learning_state`, só fatos afirmáveis, resultado determinístico.
 - `src/prototipo.py` — prova v0 com dados sintéticos (ativação, tempo, inferência).
 - `src/sono.py` — sono que sonha: replay de episódios, poda suave com piso e hipóteses candidatas por recombinação a dois saltos, aguardando aprovação humana.
 - `src/preditiva.py` — memória preditiva: prevê desfecho, Brier score e confiança calibrada pelo acerto/erro real.
