@@ -17,6 +17,12 @@ damping e poda top-K; migração dos módulos antigos para ele é o passo seguin
   único (0,8); escrita encerra contradição em relação funcional.
 
 ## 2. Ativação que escala e resiste a hubs
+- Personalized PageRank ponderado entregue nesta branch
+  (`muse/pagerank-ativacao`, `src/pagerank.py`): distribuição
+  estacionária com reinício nas sementes como motor complementar ao
+  `activate()`, só fatos afirmáveis, peso efetivo do `learning_state`
+  (ver `docs/pagerank-ativacao.md`). Falta benchmark PPR × `activate()`
+  e recorte do grafo para escala; o restante do item segue aberto.
 - Busca em lote com índices (fim do N+1), hub damping `1/log(1+grau)`,
   poda de fronteira top-K por salto.
 - Inferência transitiva com limite de profundidade, visitados, validade e
