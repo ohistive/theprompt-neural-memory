@@ -30,6 +30,10 @@ damping e poda top-K; migração dos módulos antigos para ele é o passo seguin
   promoção real de candidato aprovado para nó `Rule` conectado.
 
 ## 4. Extrator preciso e anti-fadiga
+- Grounding por span exato — entregue nesta branch (`muse/grounding-extrator`):
+  candidato com arquivo/linha/offsets/hash do trecho, fila principal só com
+  span verificável contra a fonte, PII redigida (ver
+  `docs/grounding-extrator.md`). O restante do item segue aberto.
 - Aho-Corasick ou índice invertido no lugar de regex por alias.
 - Fim do produto cartesiano: data/preço/status ligados à entidade próxima.
 - Redação completa de PII; procedências acumuladas; rejeitados suprimidos.
