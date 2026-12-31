@@ -26,6 +26,7 @@ temporal e procedência**.
 - `src/schema.py` — schema unificado: FK, WAL, índices, bitemporal, evidências, decisões de revisão e ativação com hub damping.
 - `src/prototipo.py` — prova v0 com dados sintéticos (ativação, tempo, inferência).
 - `src/sono.py` — sono que sonha: replay de episódios, poda suave com piso e hipóteses candidatas por recombinação a dois saltos, aguardando aprovação humana.
+- `src/preditiva.py` — memória preditiva: prevê desfecho, Brier score e confiança calibrada pelo acerto/erro real.
 - `src/aprendizado.py` — reforço, decaimento e consolidação sobre episódios.
 - `src/extrator_revisavel.py` — candidatos a fato a partir de Markdown, com fila.
 - `src/gerar_cerebro.py` — visualização interativa do grafo (HTML/Canvas).
