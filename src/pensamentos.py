@@ -23,6 +23,7 @@ import hashlib
 import math
 import re
 
+import modelo
 import schema
 import sono
 
@@ -68,6 +69,11 @@ CREATE TABLE IF NOT EXISTS thought_dialogues (
     reflection TEXT NOT NULL,
     evidence TEXT NOT NULL DEFAULT '',
     hypothesis_id INTEGER REFERENCES hypotheses(id),
+    model_name TEXT NOT NULL DEFAULT 'template',
+    reflection_status TEXT NOT NULL DEFAULT 'template determinístico'
+        CHECK (reflection_status IN ('template determinístico',
+            'candidata aguardando aprovação humana','aprovada','rejeitada')),
+    context_facts INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS thought_dialogue_hypotheses (
@@ -89,11 +95,21 @@ CREATE TABLE IF NOT EXISTS thought_feedback (
 def ensure(db):
     sono.ensure(db)  # hypotheses: mesma governança do sono
     db.executescript(DDL)
+    # Migração aditiva para bancos anteriores ao modelo plugável.
+    cols = {r[1] for r in db.execute("PRAGMA table_info(thought_dialogues)")}
+    for col, ddl in (
+            ("model_name", "TEXT NOT NULL DEFAULT 'template'"),
+            ("reflection_status",
+             "TEXT NOT NULL DEFAULT 'template determinístico'"),
+            ("context_facts", "INTEGER NOT NULL DEFAULT 0")):
+        if col not in cols:
+            db.execute(f"ALTER TABLE thought_dialogues ADD COLUMN {col} {ddl}")
 
 
 def sanitize_text(text, limit=MAX_TEXT_CHARS):
     """Texto da memória é dado: remove controles, colapsa espaços e limita."""
-    text = re.sub(r"[\x00-\x1f\x7f-\x9f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]", " ", str(text or ""))
+    text = re.sub(r"\x1b\[[0-9;]*[A-Za-z]", " ", str(text or "")[:limit * 4])
+    text = re.sub(r"[\x00-\x1f\x7f-\x9f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]", " ", text)
     text = re.sub(r"\s+", " ", text).strip()
     return text[:limit]
 
@@ -175,7 +191,9 @@ def _evidence_for(db, edge):
 
 
 def dialogue(db, seeds, at_date, rounds=2, max_neighbors=5,
-             max_dialogues=50):
+             max_dialogues=50, model=None,
+             max_context_facts=modelo.MAX_CONTEXT_FACTS,
+             max_context_chars=modelo.MAX_CONTEXT_CHARS):
     """Rodadas de conversa interna entre pensamentos afirmáveis.
 
     Determinístico, com tetos duros contra explosão. Retorna só diálogos
@@ -183,6 +201,8 @@ def dialogue(db, seeds, at_date, rounds=2, max_neighbors=5,
     """
     ensure(db)
     schema._check_date(at_date)
+    if model is not None and not callable(getattr(model, "reflect", None)):
+        raise ValueError("model deve implementar ModelAdapter.reflect")
     rounds = max(0, min(int(rounds), MAX_ROUNDS))
     max_neighbors = max(0, min(int(max_neighbors), MAX_NEIGHBORS))
     max_dialogues = max(0, min(int(max_dialogues), MAX_DIALOGUES))
@@ -225,10 +245,26 @@ def dialogue(db, seeds, at_date, rounds=2, max_neighbors=5,
                     "listener": listener["label"],
                     "fact": fact, "evidence": evidence,
                     "relation": edge["rel"]})
+                # Idempotência antes do modelo: diálogo já registrado não
+                # rechama o córtex (nem paga de novo), mesmo se o modelo
+                # for estocástico.
+                key_src = "|".join([at_date, seed_of[speaker_id], speaker_id,
+                                    listener_id, str(edge["edge_id"]),
+                                    str(prompt["id"]),
+                                    str(prompt["version"]), str(round_no),
+                                    question])
+                dialogue_key = hashlib.sha256(
+                    key_src.encode("utf-8")).hexdigest()
+                if db.execute("SELECT 1 FROM thought_dialogues "
+                              "WHERE dialogue_key=?",
+                              (dialogue_key,)).fetchone():
+                    next_frontier.setdefault(listener_id,
+                                             seed_of[speaker_id])
+                    continue
                 # O vizinho reflete com as próprias relações afirmáveis.
                 reflections, convergences = [], []
-                for other_id, other_edge in adjacency.get(listener_id,
-                                                          [])[:max_neighbors]:
+                for other_id, other_edge in adjacency.get(
+                        listener_id, [])[:max_neighbors + 1]:
                     if other_id == speaker_id:
                         continue
                     reflections.append(
@@ -236,28 +272,70 @@ def dialogue(db, seeds, at_date, rounds=2, max_neighbors=5,
                         f"{other_edge['dst']}")
                     if frozenset((speaker_id, other_id)) not in direct:
                         convergences.append((other_id, other_edge))
-                reflection = sanitize_text(
+                reflections = reflections[:max_neighbors]
+                convergences = convergences[:max_neighbors]
+                template_reflection = sanitize_text(
                     f"{listener['label']} reflete: " +
                     ("; ".join(reflections) if reflections
                      else "sem outras relações afirmáveis"))
-                key_src = "|".join([at_date, seed_of[speaker_id], speaker_id,
-                                    listener_id, str(edge["edge_id"]),
-                                    str(prompt["id"]),
-                                    str(prompt["version"]), str(round_no),
-                                    question, reflection])
-                dialogue_key = hashlib.sha256(
-                    key_src.encode("utf-8")).hexdigest()
+                # Modelo plugável: córtex emprestado reflete sobre o
+                # subgrafo afirmável; sem modelo, template idêntico.
+                reflection, model_name = template_reflection, "template"
+                reflection_status = "template determinístico"
+                context_facts = 0
+                if model is not None and not isinstance(
+                        model, modelo.TemplateModel):
+                    facts = [{"fact": fact, "evidence": evidence,
+                              "confidence": edge["confidence"]}]
+                    for other_id, other_edge in adjacency.get(
+                            listener_id, [])[:max_neighbors + 1]:
+                        if other_id == speaker_id:
+                            continue
+                        facts.append({
+                            "fact": (f"{other_edge['src']} "
+                                     f"-{other_edge['rel']}-> "
+                                     f"{other_edge['dst']}"),
+                            "evidence": _evidence_for(db, other_edge),
+                            "confidence": other_edge["confidence"]})
+                    context = modelo.build_context(
+                        question, facts, max_context_facts,
+                        max_context_chars)
+                    context_facts = len(context["facts"])
+                    try:
+                        raw = model.reflect(context["prompt"], context)
+                        cleaned = modelo.sanitize_output(raw)
+                    except Exception:
+                        cleaned = ""
+                    if cleaned:
+                        # Saída do modelo é dado candidato, nunca fato.
+                        reflection = sanitize_text(
+                            f"{sanitize_text(listener['label'], 80)} "
+                            "reflete (modelo): " + cleaned)
+                        model_name = sanitize_text(
+                            getattr(model, "name", "modelo"), 100) \
+                            or "modelo"
+                        if model_name.startswith("template"):
+                            # Adaptador não se passa por template interno.
+                            model_name = "externo:" + model_name
+                        reflection_status = \
+                            "candidata aguardando aprovação humana"
+                    else:
+                        model_name = "template (fallback: modelo sem saída)"
+                        context_facts = 0
                 with db:
                     cur = db.execute(
                         "INSERT OR IGNORE INTO thought_dialogues"
                         "(dialogue_key,at_date,seed_node,speaker_node,"
                         "listener_node,prompt_id,prompt_version,edge_id,"
-                        "round,question,reflection,evidence,created_at) "
-                        "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                        "round,question,reflection,evidence,model_name,"
+                        "reflection_status,context_facts,created_at) "
+                        "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                         (dialogue_key, at_date, seed_of[speaker_id],
                          speaker_id, listener_id, prompt["id"],
                          prompt["version"], edge["edge_id"], round_no,
-                         question, reflection, evidence, schema.now_iso()))
+                         question, reflection, evidence, model_name,
+                         reflection_status, context_facts,
+                         schema.now_iso()))
                     if not cur.rowcount:
                         # Idempotente, mas a fronteira avança: rodar depois
                         # com mais rounds alcança as rodadas seguintes.
@@ -311,7 +389,9 @@ def dialogue(db, seeds, at_date, rounds=2, max_neighbors=5,
                     "prompt_id": prompt["id"],
                     "prompt_version": prompt["version"],
                     "question": question, "reflection": reflection,
-                    "evidence": evidence})
+                    "evidence": evidence, "model": model_name,
+                    "reflection_status": reflection_status,
+                    "context_facts": context_facts})
                 next_frontier.setdefault(listener_id,
                                          seed_of[speaker_id])
             if len(created) >= max_dialogues:
@@ -384,3 +464,34 @@ def decide_hypothesis(db, hypothesis_id, decision, decided_by):
              sanitize_text(decided_by, 100), schema.now_iso()))
     return {"hypothesis_id": hypothesis_id, "status": decision,
             "prompts_calibrados": calibrated}
+
+
+def decide_reflection(db, dialogue_id, decision, decided_by):
+    """Decisão humana sobre reflexão candidata de modelo. Uma vez só:
+    repetir a mesma decisão é idempotente, conflitante é recusada."""
+    ensure(db)
+    if decision not in ("aprovada", "rejeitada"):
+        raise ValueError("decision deve ser 'aprovada' ou 'rejeitada'")
+    if not sanitize_text(decided_by, 100):
+        raise ValueError("decided_by vazio: aprovação exige quem decidiu")
+    row = db.execute("SELECT reflection_status FROM thought_dialogues "
+                     "WHERE id=?", (dialogue_id,)).fetchone()
+    if row is None:
+        raise ValueError("diálogo inexistente")
+    status = row["reflection_status"]
+    if status in ("aprovada", "rejeitada"):
+        if status != decision:
+            raise ValueError("reflexão já decidida: decisão conflitante")
+        return {"dialogue_id": dialogue_id, "status": decision}
+    if status != "candidata aguardando aprovação humana":
+        raise ValueError("reflexão de template não precisa de decisão")
+    with db:
+        db.execute("UPDATE thought_dialogues SET reflection_status=? "
+                   "WHERE id=? AND reflection_status="
+                   "'candidata aguardando aprovação humana'",
+                   (decision, dialogue_id))
+        schema.decide(db, f"reflexao:{dialogue_id}",
+                      "aprovado" if decision == "aprovada" else "rejeitado",
+                      sanitize_text(decided_by, 100),
+                      "decisão sobre reflexão candidata de modelo")
+    return {"dialogue_id": dialogue_id, "status": decision}
