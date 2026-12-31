@@ -38,3 +38,12 @@ damping e poda top-K; migração dos módulos antigos para ele é o passo seguin
 - Benchmark no motor SQLite real, perguntas independentes, split
   treino/teste, falso positivo e drift medidos.
 - Cérebro renderiza ego-network (1–2 saltos) sob demanda, não o grafo todo.
+
+## 6. Juiz não-votante e discordância na tabela — nesta branch, aguardando revisão/merge humano
+- `judge_round` em `src/tabela.py`: juiz que não vota (tabela separada
+  `chat_judgements`), score de discordância lexical determinístico
+  (`1 − Jaccard médio par a par`, eco da pergunta excluído), síntese sempre
+  candidata aguardando aprovação humana, idempotente, falha isolada.
+  Desenho inspirado em ReConcile/CVP (MIT), sem código copiado; limites e
+  fórmula em `docs/juiz-tabela.md`. Próximo passo possível: score semântico
+  só com prova de que o lexical não basta — nunca como fato automático.
