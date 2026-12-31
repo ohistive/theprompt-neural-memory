@@ -40,3 +40,13 @@ Pergunta: por que a clínica silencia?
 Convergência candidata: `invisibilidade` (3 mentes) — aguardando aprovação
 humana. Prova de paralelismo no teste: 4 mentes × 0,3 s respondem a rodada
 em ~0,3 s, não 1,2 s.
+
+## Juiz não-votante
+
+Sobre uma rodada respondida, `judge_round` chama um juiz que **não vota**:
+mede convergência (a mesma de `chat_convergences`) e discordância lexical
+determinística (`1 − Jaccard médio par a par` dos termos, sem eco da
+pergunta) e grava síntese candidata em tabela separada
+(`chat_judgements`), sem entrar como mente/coluna/convergência. Desenho
+inspirado em ReConcile/CVP (MIT), reimplementação própria — fórmula,
+casos de borda e limites em `docs/juiz-tabela.md`.
