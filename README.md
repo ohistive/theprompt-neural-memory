@@ -1,0 +1,42 @@
+# ThePrompt Neural Memory
+
+Memória estruturada tipo neurônios para agentes de IA: um grafo SQLite em que
+cada fato é um nó e cada relação é uma sinapse com **peso, confiança, validade
+temporal e procedência**.
+
+> O modelo é o processador descartável. A memória estruturada é o ativo que fica.
+
+## Ideias centrais
+
+- **Ativação por associação** — lembrar espalhando ativação pelas sinapses mais
+  fortes, não só por palavra-chave.
+- **Tempo bitemporal** — fato contraditório encerra o antigo (`valid_to`) em vez
+  de apagá-lo; dá para perguntar o que era verdade numa data.
+- **Defesas são o produto** — confiança mínima para afirmar, resolução de
+  apelidos, filtro temporal e fila de revisão humana. Grafo sem defesa é frágil
+  (medido: 20/20 em dados limpos, 7/20 em dados sujos, 17/20 com defesas).
+- **Aprendizado governado** — reforço hebbiano pelo uso, decaimento com piso
+  (fato nunca é apagado, identidade decai devagar) e consolidação de episódios
+  repetidos em *candidatos* a regra, que só viram regra com aprovação humana.
+- **Extração revisável** — extrator propõe candidatos com confiança e
+  procedência; nada entra no grafo sem decisão registrada.
+
+## Estrutura
+
+- `src/prototipo.py` — prova v0 com dados sintéticos (ativação, tempo, inferência).
+- `src/aprendizado.py` — reforço, decaimento e consolidação sobre episódios.
+- `src/extrator_revisavel.py` — candidatos a fato a partir de Markdown, com fila.
+- `src/gerar_cerebro.py` — visualização interativa do grafo (HTML/Canvas).
+- `tests/` — testes controlado e sujo (ver ressalvas no ROADMAP: benchmark
+  atual tem vazamento de gabarito conhecido, correção é item do roadmap).
+- `docs/` — revisões externas registradas.
+
+## Regras do repositório
+
+- **Nenhum dado pessoal, de cliente ou segredo neste repo.** Só código, testes
+  sintéticos e documentação. Bancos `.db`, candidatos e filas são ignorados.
+- Contribuições de agentes de IA (Muse, GPT/Codex, Gemini) seguem `AGENTS.md`:
+  branch por agente, PR com prova, revisão cruzada, humano aprova o merge.
+- Licença: Apache-2.0 (mesma do theprompt-intent-assurance).
+
+Projeto da ThePrompt Inc, em laboratório. Sem promessa de produção.

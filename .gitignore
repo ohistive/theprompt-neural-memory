@@ -1,0 +1,9 @@
+*.db
+*.sqlite
+candidatos.json
+revisao.json
+cerebro.html
+__pycache__/
+.env*
+*.key
+*.pem

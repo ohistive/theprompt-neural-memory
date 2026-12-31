@@ -1,0 +1,37 @@
+# Roadmap
+
+Origem: revisão externa do Gemini (via Antigravity) em 30/12/2026,
+registrada em `docs/revisao-gemini-2026-12-30.md`. Bugs críticos daquela
+revisão já foram corrigidos; abaixo fica o que falta, em ordem de valor.
+
+## 1. Schema unificado e camada de domínio
+- Um schema SQLite só: `foreign_keys=ON`, `journal_mode=WAL`, índices
+  `(src, valid_to)`, `(dst, valid_to)`, `(rel, valid_to)`.
+- `edge_id` estável, `recorded_at`, `superseded_by` (bitemporal de verdade).
+- Tabela `evidence` (1:N por aresta) e `review_decisions`
+  (aprovado/rejeitado/adiado — memória de rejeição contra fadiga de revisão).
+- Política única de leitura/escrita: filtro temporal + limiar de confiança
+  único (0,8); escrita encerra contradição em relação funcional.
+
+## 2. Ativação que escala e resiste a hubs
+- Busca em lote com índices (fim do N+1), hub damping `1/log(1+grau)`,
+  poda de fronteira top-K por salto.
+- Inferência transitiva com limite de profundidade, visitados, validade e
+  confiança.
+- Múltiplas sementes, match por fronteira de palavra/FTS5, `sameAs` transitivo.
+
+## 3. Aprendizado estável
+- `learning_state` por `edge_id` com FK; reforço só em fato vigente e
+  confiável; sinal negativo quando associação leva a erro/retratação.
+- Consolidação estruturada (sem texto hardcoded), com janela temporal e
+  promoção real de candidato aprovado para nó `Rule` conectado.
+
+## 4. Extrator preciso e anti-fadiga
+- Aho-Corasick ou índice invertido no lugar de regex por alias.
+- Fim do produto cartesiano: data/preço/status ligados à entidade próxima.
+- Redação completa de PII; procedências acumuladas; rejeitados suprimidos.
+
+## 5. Avaliação honesta e visualização sob demanda
+- Benchmark no motor SQLite real, perguntas independentes, split
+  treino/teste, falso positivo e drift medidos.
+- Cérebro renderiza ego-network (1–2 saltos) sob demanda, não o grafo todo.
