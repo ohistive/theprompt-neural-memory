@@ -20,6 +20,7 @@ temporal e procedência**.
   repetidos em *candidatos* a regra, que só viram regra com aprovação humana.
 - **Pensamentos que falam** — cada pensamento guarda a pergunta que faz ao vizinho; diálogo interno gera reflexão com procedência e hipótese candidata, e o prompt que acerta ganha efetividade.
 - **Modelo plugável** — o modelo de IA já treinado é o córtex emprestado e trocável; o neurônio é o hipocampo governado que decide o que lembrar, confiar e falar. Saída do modelo é reflexão candidata, nunca fato (ver `docs/tese-modelo-plugavel.md`).
+- **Chat em tabela** — colunas são mentes, linhas são rodadas: todos respondem ao mesmo tempo em paralelo, escapando da fila do chat linear; convergência entre mentes vira hipótese candidata (ver `docs/chat-tabela.md`).
 - **Extração revisável** — extrator propõe candidatos com confiança e
   procedência; nada entra no grafo sem decisão registrada.
 
@@ -32,6 +33,7 @@ temporal e procedência**.
 - `src/curiosidade.py` — curiosidade: lacunas viram fila de perguntas por impacto, aguardando aprovação humana.
 - `src/pensamentos.py` — pensamentos que falam: prompt efetivo versionado por nó/classe, diálogo interno com reflexão registrada, hipótese candidata por convergência e efetividade calibrada pela decisão humana. Prompt da memória é dado, nunca comando.
 - `src/modelo.py` — modelo plugável: contrato `ModelAdapter`, fallback determinístico `TemplateModel` e `FakeModel` de teste; contexto mínimo afirmável com tetos, saída do modelo como dado candidato com procedência. Sem rede nem chave nesta v0.
+- `src/tabela.py` — chat em tabela: rodada paralela de mentes via `ModelAdapter`, célula candidata com procedência, convergência como hipótese aguardando aprovação, falha/timeout isolados por célula.
 - `src/aprendizado.py` — reforço, decaimento e consolidação sobre episódios.
 - `src/extrator_revisavel.py` — candidatos a fato a partir de Markdown, com fila.
 - `src/gerar_cerebro.py` — visualização interativa do grafo (HTML/Canvas).
